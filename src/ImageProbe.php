@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Aspose\Imaging\Foss;
 
+use Aspose\Imaging\Foss\Internal\FixedHeaders;
+
 final class ImageProbe
 {
     private const SIGNATURE_LENGTH = 132;
@@ -59,6 +61,19 @@ final class ImageProbe
             return ImageFormat::DjVu;
         }
         return self::fileType($header);
+    }
+
+    public static function probe(string $bytes): ImageInfo
+    {
+        $format = self::detectFormat($bytes);
+        return match ($format) {
+            ImageFormat::Bmp => FixedHeaders::bmp($bytes),
+            ImageFormat::Ico => FixedHeaders::ico($bytes),
+            ImageFormat::Psd => FixedHeaders::psd($bytes),
+            ImageFormat::Emf => FixedHeaders::emf($bytes),
+            ImageFormat::Wmf => FixedHeaders::wmf($bytes),
+            default => new ImageInfo($format),
+        };
     }
 
     private static function fileType(string $header): ImageFormat

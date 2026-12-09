@@ -12,6 +12,9 @@
         }
     },
     "scripts": {
-        "test": "@php tests/detection.php"
+        "test": [
+            "@php tests/detection.php",
+            "@php tests/metadata.php"
+        ]
     }
 }
