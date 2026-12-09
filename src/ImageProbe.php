@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Aspose\Imaging\Foss;
 
 use Aspose\Imaging\Foss\Internal\FixedHeaders;
+use Aspose\Imaging\Foss\Internal\Jpeg;
+use Aspose\Imaging\Foss\Internal\Png;
 
 final class ImageProbe
 {
@@ -67,6 +69,8 @@ final class ImageProbe
     {
         $format = self::detectFormat($bytes);
         return match ($format) {
+            ImageFormat::Jpeg => Jpeg::probe($bytes),
+            ImageFormat::Png => Png::probe($bytes),
             ImageFormat::Bmp => FixedHeaders::bmp($bytes),
             ImageFormat::Ico => FixedHeaders::ico($bytes),
             ImageFormat::Psd => FixedHeaders::psd($bytes),

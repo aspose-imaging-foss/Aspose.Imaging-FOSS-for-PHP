@@ -28,8 +28,8 @@ final class FixedHeaders
             $height = abs(self::signed32($fields['height']));
         }
 
-        return new ImageInfo(ImageFormat::Bmp, self::positive($width), self::positive($height),
-            self::positive($fields['depth']), 1);
+        return new ImageInfo(ImageFormat::Bmp, HeaderValues::positive($width), HeaderValues::positive($height),
+            HeaderValues::positive($fields['depth']), 1);
     }
 
     public static function ico(string $bytes): ImageInfo
@@ -43,7 +43,7 @@ final class FixedHeaders
         }
 
         return new ImageInfo(ImageFormat::Ico, $fields['width'] ?: 256, $fields['height'] ?: 256,
-            self::positive($fields['depth']), $fields['count']);
+            HeaderValues::positive($fields['depth']), $fields['count']);
     }
 
     public static function psd(string $bytes): ImageInfo
@@ -52,8 +52,8 @@ final class FixedHeaders
             return new ImageInfo(ImageFormat::Psd);
         }
         $fields = unpack('Nheight/Nwidth/ndepth', $bytes, 14);
-        return new ImageInfo(ImageFormat::Psd, self::positive($fields['width']), self::positive($fields['height']),
-            self::positive($fields['depth']), 1);
+        return new ImageInfo(ImageFormat::Psd, HeaderValues::positive($fields['width']), HeaderValues::positive($fields['height']),
+            HeaderValues::positive($fields['depth']), 1);
     }
 
     public static function emf(string $bytes): ImageInfo
@@ -62,7 +62,7 @@ final class FixedHeaders
         // Device bounds include the pixels at both endpoints.
         $width = self::signed32($bounds['right']) - self::signed32($bounds['left']) + 1;
         $height = self::signed32($bounds['bottom']) - self::signed32($bounds['top']) + 1;
-        return new ImageInfo(ImageFormat::Emf, self::positive($width), self::positive($height), frameCount: 1);
+        return new ImageInfo(ImageFormat::Emf, HeaderValues::positive($width), HeaderValues::positive($height), frameCount: 1);
     }
 
     public static function wmf(string $bytes): ImageInfo
@@ -78,8 +78,8 @@ final class FixedHeaders
         $width = abs(self::signed16($bounds['right']) - self::signed16($bounds['left']));
         $height = abs(self::signed16($bounds['bottom']) - self::signed16($bounds['top']));
         return new ImageInfo(ImageFormat::Wmf,
-            self::positive(intdiv($width * 96, $bounds['inch'])),
-            self::positive(intdiv($height * 96, $bounds['inch'])),
+            HeaderValues::positive(intdiv($width * 96, $bounds['inch'])),
+            HeaderValues::positive(intdiv($height * 96, $bounds['inch'])),
             frameCount: 1);
     }
 
@@ -92,11 +92,5 @@ final class FixedHeaders
     {
         // On a 32-bit PHP build unpack() already represents the upper half as negative.
         return $value > 0x7fffffff ? $value - 0x100000000 : $value;
-    }
-
-    private static function positive(int|float $value): ?int
-    {
-        // On 32-bit PHP a difference of two coordinates can overflow into a float.
-        return $value > 0 && $value <= 0x7fffffff ? (int) $value : null;
     }
 }

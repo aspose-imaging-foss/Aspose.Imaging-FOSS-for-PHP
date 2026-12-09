@@ -58,4 +58,49 @@ expectInfo("\x01\0\x09\0\0\x03" . str_repeat("\xff", 10), new ImageInfo(ImageFor
 
 expectInfo("GIF89a", new ImageInfo(ImageFormat::Gif));
 expectInfo('', new ImageInfo(ImageFormat::Unknown));
-echo "Fixed-header metadata tests passed.\n";
+
+$soi = "\xff\xd8";
+$sofFields = pack('nCnn', 11, 12, 291, 1110);
+$jpegInfo = new ImageInfo(ImageFormat::Jpeg, 1110, 291, 12, 1);
+foreach ([0xc0, 0xc1, 0xc2, 0xc3, 0xc5, 0xc6, 0xc7, 0xc9, 0xca, 0xcb, 0xcd, 0xce, 0xcf] as $marker) {
+    checkHeader($soi . "\xff" . chr($marker) . $sofFields, 3, $jpegInfo);
+}
+$sof = "\xff\xc2" . $sofFields;
+$app = str_pad($sof, 160, "\0");
+$jpeg = $soi . "\xff\xe1" . pack('n', 2 + strlen($app)) . $app;
+$jpeg .= "padding\xff\xff\xd0\xff\x01";
+foreach ([0xc4, 0xc8, 0xcc] as $marker) {
+    $jpeg .= "\xff" . chr($marker) . "\0\x04\xff\xc0";
+}
+expectInfo($jpeg . $sof, $jpegInfo);
+expectInfo($soi . "\xff\xc0" . pack('nCnn', 7, 8, 0, 320), new ImageInfo(ImageFormat::Jpeg, 320, null, 8, 1));
+expectInfo($soi . "\xff\xc0" . pack('nCnn', 2, 0, 9, 0), new ImageInfo(ImageFormat::Jpeg, null, 9, null, 1));
+foreach (["\xff\xe1\0\0", "\xff\xe1\0\x01", "\xff\xe1\xff\xff", "\xff\xda\0\x02"] as $stop) {
+    expectInfo($soi . $stop . $sof, new ImageInfo(ImageFormat::Jpeg));
+}
+expectInfo($soi . "\xff\xff\xff", new ImageInfo(ImageFormat::Jpeg));
+
+$png = "\x89PNG\r\n\x1a\n";
+$prefix = $png . pack('N', 13) . 'IHDR';
+$dimensions = new ImageInfo(ImageFormat::Png, 320, 120, 8);
+$partial = $prefix . pack('NNC', 320, 120, 8);
+checkHeader($partial, 8, $dimensions);
+expectInfo(substr_replace($partial, 'iHDR', 12, 4), new ImageInfo(ImageFormat::Png));
+expectInfo(substr_replace($partial, pack('N', 12), 8, 4), new ImageInfo(ImageFormat::Png));
+expectInfo($prefix . pack('NNC', -1, 0x7fffffff, 0), new ImageInfo(ImageFormat::Png, null, 0x7fffffff));
+
+$afterIhdr = $partial . str_repeat("\0", 8);
+$control = pack('N', 8) . 'acTL' . pack('NN', 5, 17) . str_repeat("\0", 4);
+$idat = pack('N', -1) . 'IDAT';
+$comment = str_pad('IDAT' . $control, 200, '.');
+$beforeControl = $afterIhdr . pack('N', strlen($comment)) . 'tEXt' . $comment . str_repeat("\0", 4);
+for ($length = 0; $length < strlen($control); ++$length) {
+    expectInfo($beforeControl . substr($control, 0, $length), $dimensions);
+}
+expectInfo($beforeControl . $control . $idat, new ImageInfo(ImageFormat::Png, 320, 120, 8, 5));
+expectInfo($afterIhdr . $idat . $control, new ImageInfo(ImageFormat::Png, 320, 120, 8, 1));
+foreach ([pack('N', 0) . 'IEND', pack('N', -1) . 'tEXt', substr_replace($control, pack('N', 7), 0, 4),
+          substr_replace($control, pack('N', 0), 8, 4), substr_replace($control, pack('N', -1), 8, 4)] as $stop) {
+    expectInfo($afterIhdr . $stop . $idat, $dimensions);
+}
+echo "Metadata tests passed.\n";

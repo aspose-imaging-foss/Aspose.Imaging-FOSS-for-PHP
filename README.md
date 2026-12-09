@@ -23,6 +23,8 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 | Format | Metadata |
 | --- | --- |
+| JPEG | Width, height and sample precision from the first start-of-frame marker before scan data. A zero height is unknown. A readable frame header reports one frame. |
+| PNG / APNG | Width, height and bit depth from IHDR. A complete eight-byte acTL payload and its CRC before IDAT supply the declared animation frame count. Reaching IDAT first indicates one frame. |
 | BMP | Dimensions, bits per pixel and one frame. Supports OS/2 core headers and top-down images. |
 | ICO | Dimensions and bits per pixel from the first directory entry, plus the declared image count. A zero dimension byte denotes 256 pixels. |
 | PSD | Dimensions, bits per channel and one frame. |
@@ -31,7 +33,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 ## Verification
 
-Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover the five formats above, including truncated headers and signed integer boundaries. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 1,318 inputs recognized as one of the five supported metadata formats.
+Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal and PNG animation chunk ordering. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 1,982 inputs recognized as one of the seven supported metadata formats.
 
 ## Porting milestones
 
@@ -39,7 +41,7 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | --- | --- | --- |
 | 1 (complete) | Composer package and format detection | Match the C# detector on all formats, partial headers and signature conflicts. |
 | 2 (complete) | Optional metadata fields and fixed-layout formats | Verify dimensions, depth and counts for BMP, ICO, PSD, EMF and WMF, including missing or out-of-range values. |
-| 3 | JPEG and PNG/APNG metadata | Verify marker lengths, deferred JPEG height and PNG animation counts. |
+| 3 (complete) | JPEG and PNG/APNG metadata | Verify marker lengths, deferred JPEG height and PNG animation counts. |
 | 4 | GIF and WebP metadata | Verify palettes, sub-blocks, RIFF padding and truncated animation frames. |
 | 5 | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
 | 6 | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
