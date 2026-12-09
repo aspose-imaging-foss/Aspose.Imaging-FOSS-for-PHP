@@ -14,7 +14,8 @@
     "scripts": {
         "test": [
             "@php tests/detection.php",
-            "@php tests/metadata.php"
+            "@php tests/metadata.php",
+            "@php tests/animation.php"
         ]
     }
 }
