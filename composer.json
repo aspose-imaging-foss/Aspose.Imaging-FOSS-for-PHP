@@ -1,0 +1,17 @@
+{
+    "name": "aspose/imaging-foss",
+    "description": "Image format detection and header probing for PHP.",
+    "type": "library",
+    "license": "MIT",
+    "require": {
+        "php": "^8.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "Aspose\\Imaging\\Foss\\": "src/"
+        }
+    },
+    "scripts": {
+        "test": "@php tests/detection.php"
+    }
+}
