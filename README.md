@@ -28,6 +28,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 | GIF | Logical screen dimensions and the number of complete image descriptors found. A descriptor counts even when the following palette or image data is truncated. |
 | WebP | Canvas dimensions from VP8, VP8L or VP8X. Static images report one frame. For animated VP8X, the reader counts ANMF chunks inside the declared RIFF boundary. A malformed or incomplete animation yields an unknown frame count. |
 | TIFF | Width, height and bits per sample from the first image file directory. Each readable directory counts as one page. Traversal stops at a repeated offset or 65,536 directories. |
+| DICOM | Columns, Rows and Bits Allocated from the data set. Supports Implicit VR Little Endian and Explicit VR Little and Big Endian. Other transfer syntax UIDs use explicit little-endian parsing. Scanning stops at Pixel Data or an undefined-length element. |
 | DjVu | Page dimensions from INFO. Single-page documents report one page. Complete bundled documents count embedded DJVU pages and skip dictionaries and thumbnails. Indirect documents have an unknown page count. |
 | BMP | Dimensions, bits per pixel and one frame. Supports OS/2 core headers and top-down images. |
 | ICO | Dimensions and bits per pixel from the first directory entry, plus the declared image count. A zero dimension byte denotes 256 pixels. |
@@ -37,7 +38,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 ## Verification
 
-Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, and complete and truncated DjVu bundles. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 3,479 inputs recognized as one of the eleven supported metadata formats.
+Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, and DICOM transfer syntaxes and element boundaries. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 5,256 inputs recognized as one of the twelve supported metadata formats.
 
 ## Porting milestones
 
@@ -48,7 +49,7 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | 3 (complete) | JPEG and PNG/APNG metadata | Verify marker lengths, deferred JPEG height and PNG animation counts. |
 | 4 (complete) | GIF and WebP metadata | Verify palettes, sub-blocks, RIFF padding and truncated animation frames. |
 | 5 (complete) | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
-| 6 | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
+| 6 (complete) | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
 | 7 | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
 | 8 | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |
 | 9 | Asynchronous probing and cancellation | Verify cancellation before and during reads, stream lifetime and equivalence with synchronous probing. |
