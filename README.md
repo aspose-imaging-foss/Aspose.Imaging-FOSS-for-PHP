@@ -27,6 +27,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 | PNG / APNG | Width, height and bit depth from IHDR. A complete eight-byte acTL payload and its CRC before IDAT supply the declared animation frame count. Reaching IDAT first indicates one frame. |
 | GIF | Logical screen dimensions and the number of complete image descriptors found. A descriptor counts even when the following palette or image data is truncated. |
 | WebP | Canvas dimensions from VP8, VP8L or VP8X. Static images report one frame. For animated VP8X, the reader counts ANMF chunks inside the declared RIFF boundary. A malformed or incomplete animation yields an unknown frame count. |
+| AVIF / HEIC | Width and height from the first spatial extent property (`ispe`) associated with the primary item. If the association is unavailable, the reader uses the largest `ispe` by area. Bit depth and frame count are unknown. |
 | TIFF | Width, height and bits per sample from the first image file directory. Each readable directory counts as one page. Traversal stops at a repeated offset or 65,536 directories. |
 | DICOM | Columns, Rows and Bits Allocated from the data set. Supports Implicit VR Little Endian and Explicit VR Little and Big Endian. Other transfer syntax UIDs use explicit little-endian parsing. Scanning stops at Pixel Data or an undefined-length element. |
 | DjVu | Page dimensions from INFO. Single-page documents report one page. Complete bundled documents count embedded DJVU pages and skip dictionaries and thumbnails. Indirect documents have an unknown page count. |
@@ -38,7 +39,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 ## Verification
 
-Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, and DICOM transfer syntaxes and element boundaries. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 5,256 inputs recognized as one of the twelve supported metadata formats.
+Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, DICOM transfer syntaxes and element boundaries, and AVIF/HEIC property associations, extended box sizes and fallback dimensions. Detection and all metadata fields matched the pinned C# reference on all 7,133 inputs across the fourteen supported formats and unrecognized data.
 
 ## Porting milestones
 
@@ -50,7 +51,7 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | 4 (complete) | GIF and WebP metadata | Verify palettes, sub-blocks, RIFF padding and truncated animation frames. |
 | 5 (complete) | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
 | 6 (complete) | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
-| 7 | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
+| 7 (complete) | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
 | 8 | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |
 | 9 | Asynchronous probing and cancellation | Verify cancellation before and during reads, stream lifetime and equivalence with synchronous probing. |
 | 10 | Package and release verification | Install the packaged library in a separate Composer project and compare its public API with the C# corpus across supported PHP versions. |

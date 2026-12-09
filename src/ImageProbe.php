@@ -8,6 +8,7 @@ use Aspose\Imaging\Foss\Internal\Dicom;
 use Aspose\Imaging\Foss\Internal\DjVu;
 use Aspose\Imaging\Foss\Internal\FixedHeaders;
 use Aspose\Imaging\Foss\Internal\Gif;
+use Aspose\Imaging\Foss\Internal\Heif;
 use Aspose\Imaging\Foss\Internal\Jpeg;
 use Aspose\Imaging\Foss\Internal\Png;
 use Aspose\Imaging\Foss\Internal\Tiff;
@@ -74,6 +75,7 @@ final class ImageProbe
     {
         $format = self::detectFormat($bytes);
         return match ($format) {
+            ImageFormat::Avif, ImageFormat::Heic => Heif::probe($bytes, $format),
             ImageFormat::Jpeg => Jpeg::probe($bytes),
             ImageFormat::Png => Png::probe($bytes),
             ImageFormat::Gif => Gif::probe($bytes),

@@ -17,7 +17,8 @@
             "@php tests/metadata.php",
             "@php tests/animation.php",
             "@php tests/documents.php",
-            "@php tests/dicom.php"
+            "@php tests/dicom.php",
+            "@php tests/heif.php"
         ]
     }
 }
