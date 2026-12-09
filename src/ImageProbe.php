@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace Aspose\Imaging\Foss;
 
+use Aspose\Imaging\Foss\Internal\DjVu;
 use Aspose\Imaging\Foss\Internal\FixedHeaders;
 use Aspose\Imaging\Foss\Internal\Gif;
 use Aspose\Imaging\Foss\Internal\Jpeg;
 use Aspose\Imaging\Foss\Internal\Png;
+use Aspose\Imaging\Foss\Internal\Tiff;
 use Aspose\Imaging\Foss\Internal\WebP;
 
 final class ImageProbe
@@ -75,6 +77,8 @@ final class ImageProbe
             ImageFormat::Png => Png::probe($bytes),
             ImageFormat::Gif => Gif::probe($bytes),
             ImageFormat::WebP => WebP::probe($bytes),
+            ImageFormat::Tiff => Tiff::probe($bytes),
+            ImageFormat::DjVu => DjVu::probe($bytes),
             ImageFormat::Bmp => FixedHeaders::bmp($bytes),
             ImageFormat::Ico => FixedHeaders::ico($bytes),
             ImageFormat::Psd => FixedHeaders::psd($bytes),

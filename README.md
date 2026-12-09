@@ -27,6 +27,8 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 | PNG / APNG | Width, height and bit depth from IHDR. A complete eight-byte acTL payload and its CRC before IDAT supply the declared animation frame count. Reaching IDAT first indicates one frame. |
 | GIF | Logical screen dimensions and the number of complete image descriptors found. A descriptor counts even when the following palette or image data is truncated. |
 | WebP | Canvas dimensions from VP8, VP8L or VP8X. Static images report one frame. For animated VP8X, the reader counts ANMF chunks inside the declared RIFF boundary. A malformed or incomplete animation yields an unknown frame count. |
+| TIFF | Width, height and bits per sample from the first image file directory. Each readable directory counts as one page. Traversal stops at a repeated offset or 65,536 directories. |
+| DjVu | Page dimensions from INFO. Single-page documents report one page. Complete bundled documents count embedded DJVU pages and skip dictionaries and thumbnails. Indirect documents have an unknown page count. |
 | BMP | Dimensions, bits per pixel and one frame. Supports OS/2 core headers and top-down images. |
 | ICO | Dimensions and bits per pixel from the first directory entry, plus the declared image count. A zero dimension byte denotes 256 pixels. |
 | PSD | Dimensions, bits per channel and one frame. |
@@ -35,7 +37,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 ## Verification
 
-Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, and WebP RIFF lengths and padding. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 2,637 inputs recognized as one of the nine supported metadata formats.
+Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, and complete and truncated DjVu bundles. Detection matched the pinned C# reference on 7,133 inputs. All metadata fields matched on the 3,479 inputs recognized as one of the eleven supported metadata formats.
 
 ## Porting milestones
 
@@ -45,7 +47,7 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | 2 (complete) | Optional metadata fields and fixed-layout formats | Verify dimensions, depth and counts for BMP, ICO, PSD, EMF and WMF, including missing or out-of-range values. |
 | 3 (complete) | JPEG and PNG/APNG metadata | Verify marker lengths, deferred JPEG height and PNG animation counts. |
 | 4 (complete) | GIF and WebP metadata | Verify palettes, sub-blocks, RIFF padding and truncated animation frames. |
-| 5 | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
+| 5 (complete) | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
 | 6 | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
 | 7 | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
 | 8 | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |

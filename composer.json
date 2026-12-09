@@ -15,7 +15,8 @@
         "test": [
             "@php tests/detection.php",
             "@php tests/metadata.php",
-            "@php tests/animation.php"
+            "@php tests/animation.php",
+            "@php tests/documents.php"
         ]
     }
 }
