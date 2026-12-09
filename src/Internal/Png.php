@@ -10,26 +10,26 @@ use Aspose\Imaging\Foss\ImageInfo;
 /** @internal */
 final class Png
 {
-    public static function probe(string $bytes): ImageInfo
+    public static function probe(ProbeInput $input): ImageInfo
     {
-        if (strlen($bytes) < 25 || substr($bytes, 8, 8) !== "\0\0\0\x0dIHDR") {
+        if ($input->length() < 25 || $input->read(8, 8) !== "\0\0\0\x0dIHDR") {
             return new ImageInfo(ImageFormat::Png);
         }
-        $fields = unpack('Nwidth/Nheight/Cdepth', $bytes, 16);
+        $fields = unpack('Nwidth/Nheight/Cdepth', $input->read(16, 9));
         return new ImageInfo(ImageFormat::Png, HeaderValues::positive($fields['width']),
-            HeaderValues::positive($fields['height']), $fields['depth'] ?: null, self::frameCount($bytes));
+            HeaderValues::positive($fields['height']), $fields['depth'] ?: null, self::frameCount($input));
     }
 
-    private static function frameCount(string $bytes): ?int
+    private static function frameCount(ProbeInput $input): ?int
     {
-        $size = strlen($bytes);
+        $size = $input->length();
         $offset = 33; // First chunk after IHDR and its CRC.
         while ($size - $offset >= 8) {
-            $type = substr($bytes, $offset + 4, 4);
+            $type = $input->read($offset + 4, 4);
             if ($type === 'IDAT') {
                 return 1;
             }
-            $length = unpack('Nlength', $bytes, $offset)['length'];
+            $length = unpack('Nlength', $input->read($offset, 4))['length'];
             // Check the payload and CRC before advancing. A high-bit length can be negative on 32-bit PHP.
             if ($type === 'IEND' || $length < 0 || $length > $size - $offset - 12) {
                 return null;
@@ -38,7 +38,7 @@ final class Png
                 if ($length !== 8) {
                     return null;
                 }
-                return HeaderValues::positive(unpack('Nframes', $bytes, $offset + 8)['frames']);
+                return HeaderValues::positive(unpack('Nframes', $input->read($offset + 8, 4))['frames']);
             }
             $offset += 12 + $length;
         }

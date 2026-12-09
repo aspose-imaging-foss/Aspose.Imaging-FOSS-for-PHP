@@ -1,6 +1,6 @@
 # Aspose.Imaging FOSS for PHP
 
-A staged PHP port of the [Aspose.Imaging.Foss C# library](https://github.com/aspose-imaging-foss/Aspose.Imaging.Foss/tree/0f8899ff8372f6fd5b0d374a1c6b532b7c4cf92f). The library provides in-memory format detection for PNG (including APNG), JPEG, GIF, BMP, WebP, ICO, TIFF, PSD, EMF, WMF, DICOM, DjVu, AVIF and HEIC.
+A staged PHP port of the [Aspose.Imaging.Foss C# library](https://github.com/aspose-imaging-foss/Aspose.Imaging.Foss/tree/0f8899ff8372f6fd5b0d374a1c6b532b7c4cf92f). The library provides format detection and metadata probing from bytes, files and PHP streams for PNG (including APNG), JPEG, GIF, BMP, WebP, ICO, TIFF, PSD, EMF, WMF, DICOM, DjVu, AVIF and HEIC.
 
 ## Usage
 
@@ -16,6 +16,22 @@ use Aspose\Imaging\Foss\ImageProbe;
 $format = ImageProbe::detectFormat("GIF89a");
 echo $format->name; // Gif
 ```
+
+### Files and streams
+
+Pass a path to `ImageProbe::detectFormatFile($path)` or `ImageProbe::probeFile($path)`. For an open binary stream, use `detectFormatStream($stream)` or `probeStream($stream)`.
+
+```php
+$info = ImageProbe::probeFile('scan.tif');
+$stream = fopen('scan.tif', 'rb');
+try {
+    $format = ImageProbe::detectFormatStream($stream);
+} finally {
+    fclose($stream);
+}
+```
+
+Seekable streams are read from the beginning. Detection consumes up to 132 bytes. Metadata probing seeks to the fields it needs and may change the stream position. On a forward-only stream, both methods start at the current position. Probing consumes the remainder into a temporary stream that spills to disk for larger inputs. Caller-owned streams stay open, including after an error. Use synchronous, readable streams. A failed read or seek raises an exception, and a short file can still return partial metadata.
 
 ## Image metadata
 
@@ -39,7 +55,7 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 ## Verification
 
-Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, DICOM transfer syntaxes and element boundaries, and AVIF/HEIC property associations, extended box sizes and fallback dimensions. Detection and all metadata fields matched the pinned C# reference on all 7,133 inputs across the fourteen supported formats and unrecognized data.
+Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, DICOM transfer syntaxes and element boundaries, and AVIF/HEIC property associations, extended box sizes and fallback dimensions. Stream tests exercise short reads, I/O failures, forward-only buffering and a PNG metadata offset beyond 4 GiB on 64-bit PHP. Detection and all metadata fields from bytes, paths, seekable streams and forward-only streams matched the pinned C# reference on all 7,133 inputs across the fourteen supported formats and unrecognized data.
 
 ## Porting milestones
 
@@ -52,6 +68,6 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | 5 (complete) | TIFF and DjVu documents | Check both byte orders, TIFF directory cycles and bundled document page counts. |
 | 6 (complete) | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
 | 7 (complete) | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
-| 8 | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |
+| 8 (complete) | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |
 | 9 | Asynchronous probing and cancellation | Verify cancellation before and during reads, stream lifetime and equivalence with synchronous probing. |
 | 10 | Package and release verification | Install the packaged library in a separate Composer project and compare its public API with the C# corpus across supported PHP versions. |

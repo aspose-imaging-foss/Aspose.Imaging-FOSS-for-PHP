@@ -15,17 +15,17 @@ final class Dicom
     private const LONG_VRS = ['OB', 'OW', 'OF', 'OD', 'OL', 'SQ', 'UC', 'UR', 'UT', 'UN'];
     private const MAX_ELEMENTS = 100000;
 
-    public static function probe(string $bytes): ImageInfo
+    public static function probe(ProbeInput $input): ImageInfo
     {
-        $length = strlen($bytes);
+        $length = $input->length();
         $offset = 132;
         $syntax = null;
 
         // Group 0002 always uses Explicit VR Little Endian.
-        while ($offset <= $length - 4 && substr($bytes, $offset, 2) === "\x02\x00") {
-            $element = unpack('v', $bytes, $offset + 2)[1];
+        while ($offset <= $length - 4 && $input->read($offset, 2) === "\x02\x00") {
+            $element = unpack('v', $input->read($offset + 2, 2))[1];
             $offset += 4;
-            $size = self::valueLength($bytes, $offset, false, false);
+            $size = self::valueLength($input, $offset, false, false);
             if ($size === null) {
                 return new ImageInfo(ImageFormat::Dicom);
             }
@@ -33,7 +33,7 @@ final class Dicom
                 if ($size > 64) {
                     return new ImageInfo(ImageFormat::Dicom);
                 }
-                $syntax = rtrim(substr($bytes, $offset, $size), "\0 ");
+                $syntax = rtrim($input->read($offset, $size), "\0 ");
             }
             $offset += $size;
         }
@@ -43,25 +43,25 @@ final class Dicom
         $short = $bigEndian ? 'n' : 'v';
         $rows = $columns = $bits = null;
         for ($i = 0; $i < self::MAX_ELEMENTS && $offset <= $length - 4; ++$i) {
-            [1 => $group, 2 => $element] = unpack($short . '2', $bytes, $offset);
+            [1 => $group, 2 => $element] = unpack($short . '2', $input->read($offset, 4));
             if ($group === 0x7fe0 && $element === 0x0010) {
                 break;
             }
             $offset += 4;
-            $size = self::valueLength($bytes, $offset, $implicit, $bigEndian);
+            $size = self::valueLength($input, $offset, $implicit, $bigEndian);
             if ($size === null) {
                 break;
             }
             if ($group === 0x0028 && $size === 2) {
                 switch ($element) {
                     case 0x0010:
-                        $rows = unpack($short, $bytes, $offset)[1];
+                        $rows = unpack($short, $input->read($offset, 2))[1];
                         break;
                     case 0x0011:
-                        $columns = unpack($short, $bytes, $offset)[1];
+                        $columns = unpack($short, $input->read($offset, 2))[1];
                         break;
                     case 0x0100:
-                        $bits = unpack($short, $bytes, $offset)[1];
+                        $bits = unpack($short, $input->read($offset, 2))[1];
                         break;
                 }
                 if ($rows !== null && $columns !== null && $bits !== null) {
@@ -75,23 +75,23 @@ final class Dicom
     }
 
     // Consume the VR and length fields. Only defined, fully available values can be skipped or read.
-    private static function valueLength(string $bytes, int &$offset, bool $implicit, bool $bigEndian): ?int
+    private static function valueLength(ProbeInput $input, int &$offset, bool $implicit, bool $bigEndian): ?int
     {
-        $length = strlen($bytes);
+        $length = $input->length();
         if ($offset > $length - 4) {
             return null;
         }
         if ($implicit) {
-            $size = unpack($bigEndian ? 'N' : 'V', $bytes, $offset)[1];
+            $size = unpack($bigEndian ? 'N' : 'V', $input->read($offset, 4))[1];
             $offset += 4;
-        } elseif (in_array(substr($bytes, $offset, 2), self::LONG_VRS, true)) {
+        } elseif (in_array($input->read($offset, 2), self::LONG_VRS, true)) {
             if ($offset > $length - 8) {
                 return null;
             }
-            $size = unpack($bigEndian ? 'N' : 'V', $bytes, $offset + 4)[1];
+            $size = unpack($bigEndian ? 'N' : 'V', $input->read($offset + 4, 4))[1];
             $offset += 8;
         } else {
-            $size = unpack($bigEndian ? 'n' : 'v', $bytes, $offset + 2)[1];
+            $size = unpack($bigEndian ? 'n' : 'v', $input->read($offset + 2, 2))[1];
             $offset += 4;
         }
         return $size >= 0 && $size !== 0xffffffff && $size <= $length - $offset ? $size : null;

@@ -12,13 +12,13 @@ final class Tiff
 {
     private const MAX_DIRECTORIES = 65536;
 
-    public static function probe(string $bytes): ImageInfo
+    public static function probe(ProbeInput $input): ImageInfo
     {
-        $littleEndian = $bytes[0] === 'I';
+        $littleEndian = $input->read(0, 1) === 'I';
         $short = $littleEndian ? 'v' : 'n';
         $long = $littleEndian ? 'V' : 'N';
-        $offset = unpack($long, str_pad(substr($bytes, 4, 4), 4, "\0"))[1];
-        $length = strlen($bytes);
+        $offset = unpack($long, str_pad($input->read(4, 4), 4, "\0"))[1];
+        $length = $input->length();
         $visited = [];
         $pages = 0;
         $fields = [256 => null, 257 => null, 258 => null];
@@ -26,14 +26,14 @@ final class Tiff
         while ($offset > 0 && $offset <= $length - 2 && !isset($visited[$offset]) && $pages < self::MAX_DIRECTORIES) {
             $visited[$offset] = true;
             ++$pages;
-            $entries = unpack($short, $bytes, $offset)[1];
+            $entries = unpack($short, $input->read($offset, 2))[1];
             $start = $offset + 2;
             if ($pages === 1) {
                 $entry = $start;
                 for ($i = 0; $i < $entries && $entry <= $length - 12; ++$i, $entry += 12) {
-                    $tag = unpack($short, $bytes, $entry)[1];
+                    $tag = unpack($short, $input->read($entry, 2))[1];
                     if (array_key_exists($tag, $fields)) {
-                        $fields[$tag] = self::firstValue($bytes, $entry, $short, $long);
+                        $fields[$tag] = self::firstValue($input, $entry, $short, $long);
                     }
                 }
             }
@@ -42,15 +42,15 @@ final class Tiff
             if ($tableSize > $length - $start - 4) {
                 break;
             }
-            $offset = unpack($long, $bytes, $start + $tableSize)[1];
+            $offset = unpack($long, $input->read($start + $tableSize, 4))[1];
         }
         return new ImageInfo(ImageFormat::Tiff, $fields[256], $fields[257], $fields[258], HeaderValues::positive($pages));
     }
 
-    private static function firstValue(string $bytes, int $entry, string $short, string $long): ?int
+    private static function firstValue(ProbeInput $input, int $entry, string $short, string $long): ?int
     {
-        $type = unpack($short, $bytes, $entry + 2)[1];
-        $count = unpack($long, $bytes, $entry + 4)[1];
+        $type = unpack($short, $input->read($entry + 2, 2))[1];
+        $count = unpack($long, $input->read($entry + 4, 4))[1];
         if (($type !== 3 && $type !== 4) || $count === 0) {
             return null;
         }
@@ -59,11 +59,11 @@ final class Tiff
         $value = $entry + 8;
         // On 32-bit PHP a negative unpacked count represents a large unsigned count.
         if ($count < 0 || $count > intdiv(4, $size)) {
-            $value = unpack($long, $bytes, $value)[1];
-            if ($value < 0 || $value > strlen($bytes) - $size) {
+            $value = unpack($long, $input->read($value, 4))[1];
+            if ($value < 0 || $value > $input->length() - $size) {
                 return null;
             }
         }
-        return HeaderValues::positive(unpack($type === 3 ? $short : $long, $bytes, $value)[1]);
+        return HeaderValues::positive(unpack($type === 3 ? $short : $long, $input->read($value, $size))[1]);
     }
 }

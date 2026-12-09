@@ -18,7 +18,8 @@
             "@php tests/animation.php",
             "@php tests/documents.php",
             "@php tests/dicom.php",
-            "@php tests/heif.php"
+            "@php tests/heif.php",
+            "@php tests/streams.php"
         ]
     }
 }

@@ -11,6 +11,7 @@ use Aspose\Imaging\Foss\Internal\Gif;
 use Aspose\Imaging\Foss\Internal\Heif;
 use Aspose\Imaging\Foss\Internal\Jpeg;
 use Aspose\Imaging\Foss\Internal\Png;
+use Aspose\Imaging\Foss\Internal\ProbeInput;
 use Aspose\Imaging\Foss\Internal\Tiff;
 use Aspose\Imaging\Foss\Internal\WebP;
 
@@ -73,21 +74,95 @@ final class ImageProbe
 
     public static function probe(string $bytes): ImageInfo
     {
-        $format = self::detectFormat($bytes);
+        return self::probeInput(ProbeInput::fromBytes($bytes));
+    }
+
+    /** @param resource $stream */
+    public static function detectFormatStream($stream): ImageFormat
+    {
+        ProbeInput::prepare($stream);
+        return self::detectFormat(ProbeInput::readFully($stream, self::SIGNATURE_LENGTH));
+    }
+
+    public static function detectFormatFile(string $path): ImageFormat
+    {
+        $stream = self::openFile($path);
+        try {
+            return self::detectFormatStream($stream);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public static function probeFile(string $path): ImageInfo
+    {
+        $stream = self::openFile($path);
+        try {
+            return self::probeStream($stream);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /** @param resource $stream */
+    public static function probeStream($stream): ImageInfo
+    {
+        $seekable = ProbeInput::prepare($stream);
+        $header = ProbeInput::readFully($stream, self::SIGNATURE_LENGTH);
+        if (strlen($header) < self::SIGNATURE_LENGTH) {
+            return self::probe($header);
+        }
+        if ($seekable) {
+            return self::probeInput(ProbeInput::fromStream($stream, $header));
+        }
+
+        // A forward-only source may contain offsets pointing back to earlier data.
+        $copy = fopen('php://temp', 'w+b');
+        if ($copy === false) {
+            throw new \RuntimeException('Could not create temporary image stream.');
+        }
+        try {
+            $chunk = $header;
+            do {
+                if (fwrite($copy, $chunk) !== strlen($chunk)) {
+                    throw new \RuntimeException('Could not buffer image stream.');
+                }
+                $chunk = ProbeInput::readFully($stream, 65536);
+            } while ($chunk !== '');
+            return self::probeInput(ProbeInput::fromStream($copy, $header));
+        } finally {
+            fclose($copy);
+        }
+    }
+
+    /** @return resource */
+    private static function openFile(string $path)
+    {
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            throw new \RuntimeException("Could not open image file: $path");
+        }
+        return $stream;
+    }
+
+    private static function probeInput(ProbeInput $input): ImageInfo
+    {
+        $header = $input->read(0, self::SIGNATURE_LENGTH);
+        $format = self::detectFormat($header);
         return match ($format) {
-            ImageFormat::Avif, ImageFormat::Heic => Heif::probe($bytes, $format),
-            ImageFormat::Jpeg => Jpeg::probe($bytes),
-            ImageFormat::Png => Png::probe($bytes),
-            ImageFormat::Gif => Gif::probe($bytes),
-            ImageFormat::WebP => WebP::probe($bytes),
-            ImageFormat::Tiff => Tiff::probe($bytes),
-            ImageFormat::Dicom => Dicom::probe($bytes),
-            ImageFormat::DjVu => DjVu::probe($bytes),
-            ImageFormat::Bmp => FixedHeaders::bmp($bytes),
-            ImageFormat::Ico => FixedHeaders::ico($bytes),
-            ImageFormat::Psd => FixedHeaders::psd($bytes),
-            ImageFormat::Emf => FixedHeaders::emf($bytes),
-            ImageFormat::Wmf => FixedHeaders::wmf($bytes),
+            ImageFormat::Avif, ImageFormat::Heic => Heif::probe($input, $format),
+            ImageFormat::Jpeg => Jpeg::probe($input),
+            ImageFormat::Png => Png::probe($input),
+            ImageFormat::Gif => Gif::probe($input),
+            ImageFormat::WebP => WebP::probe($input),
+            ImageFormat::Tiff => Tiff::probe($input),
+            ImageFormat::Dicom => Dicom::probe($input),
+            ImageFormat::DjVu => DjVu::probe($input),
+            ImageFormat::Bmp => FixedHeaders::bmp($header),
+            ImageFormat::Ico => FixedHeaders::ico($header),
+            ImageFormat::Psd => FixedHeaders::psd($header),
+            ImageFormat::Emf => FixedHeaders::emf($header),
+            ImageFormat::Wmf => FixedHeaders::wmf($header),
             default => new ImageInfo($format),
         };
     }
