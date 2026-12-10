@@ -33,6 +33,26 @@ try {
 
 Seekable streams are read from the beginning. Detection consumes up to 132 bytes. Metadata probing seeks to the fields it needs and may change the stream position. On a forward-only stream, both methods start at the current position. Probing consumes the remainder into a temporary stream that spills to disk for larger inputs. Caller-owned streams stay open, including after an error. Use synchronous, readable streams. A failed read or seek raises an exception, and a short file can still return partial metadata.
 
+### Asynchronous probing
+
+`ImageProbe::probeFileAsync($path)` opens a file through Amp's filesystem driver. `ImageProbe::probeAsync($stream)` takes an `Amp\ByteStream\ReadableStream`, including an already open `Amp\File\File`. Both return an `Amp\Future`. Call `await()` to receive the same `ImageInfo` as the synchronous API or propagate an exception. Composer installs the Amp dependencies.
+
+```php
+use Amp\CancelledException;
+use Amp\TimeoutCancellation;
+use Aspose\Imaging\Foss\ImageProbe;
+
+$timeout = new TimeoutCancellation(5); // seconds
+$pending = ImageProbe::probeFileAsync('scan.tif', $timeout);
+try {
+    $info = $pending->await();
+} catch (CancelledException $e) {
+    echo "Image probe timed out.";
+}
+```
+
+Pass an optional `Amp\Cancellation` to either probe method to cancel the operation itself. Cancellation is checked before opening or rewinding, passed to pending reads, and observed between chunks and during metadata traversal. The probe closes files it opens. The caller retains ownership of supplied streams and should give each concurrent probe its own stream. Seekable Amp files are probed from the beginning. Other readable streams are consumed from their current position, with larger inputs buffered in a private temporary directory. For PHP stream resources, the synchronous entry point is `probeStream()`.
+
 ## Image metadata
 
 Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format` property holds the detected enum. The `width`, `height`, `bitDepth` and `frameCount` properties are independently nullable. When only the signature is available, the result still carries the format.
@@ -57,6 +77,8 @@ Call `ImageProbe::probe($bytes)` to obtain a read-only `ImageInfo`. The `format`
 
 Run `composer test` to check complete and truncated signatures, overlapping signatures, valid BMP header sizes and the boundaries of ISO file-type boxes. Metadata tests cover truncated headers, signed integer boundaries, JPEG marker traversal, PNG animation chunk ordering, GIF palettes and sub-blocks, WebP RIFF lengths and padding, TIFF directory chains in both byte orders, complete and truncated DjVu bundles, DICOM transfer syntaxes and element boundaries, and AVIF/HEIC property associations, extended box sizes and fallback dimensions. Stream tests exercise short reads, I/O failures, forward-only buffering and a PNG metadata offset beyond 4 GiB on 64-bit PHP. Detection and all metadata fields from bytes, paths, seekable streams and forward-only streams matched the pinned C# reference on all 7,133 inputs across the fourteen supported formats and unrecognized data.
 
+Async tests cover short reads, cancellation before opening or rewinding, cancellation during reads, stream ownership and forwarding I/O errors. Both async entry points matched the C# reference on the same 7,133 inputs.
+
 ## Porting milestones
 
 | Stage | Deliverable | Acceptance check |
@@ -69,5 +91,5 @@ Run `composer test` to check complete and truncated signatures, overlapping sign
 | 6 (complete) | DICOM metadata | Check transfer syntax, dimensions and Bits Allocated. Stop scanning at Pixel Data. |
 | 7 (complete) | AVIF and HEIC metadata | Resolve primary item associations and fallback dimensions. Test extended box sizes and integer boundaries. |
 | 8 (complete) | Paths and synchronous stream resources | Match the byte API on seekable and forward-only inputs, short reads, errors and large offsets. |
-| 9 | Asynchronous probing and cancellation | Verify cancellation before and during reads, stream lifetime and equivalence with synchronous probing. |
+| 9 (complete) | Asynchronous probing and cancellation | Verify cancellation before and during reads, stream lifetime and equivalence with synchronous probing. |
 | 10 | Package and release verification | Install the packaged library in a separate Composer project and compare its public API with the C# corpus across supported PHP versions. |

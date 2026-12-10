@@ -4,7 +4,10 @@
     "type": "library",
     "license": "MIT",
     "require": {
-        "php": "^8.2"
+        "php": "^8.2",
+        "amphp/amp": "^3",
+        "amphp/byte-stream": "^2",
+        "amphp/file": "^3"
     },
     "autoload": {
         "psr-4": {
@@ -19,7 +22,8 @@
             "@php tests/documents.php",
             "@php tests/dicom.php",
             "@php tests/heif.php",
-            "@php tests/streams.php"
+            "@php tests/streams.php",
+            "@php tests/async.php"
         ]
     }
 }

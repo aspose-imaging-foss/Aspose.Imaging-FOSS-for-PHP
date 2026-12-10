@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Aspose\Imaging\Foss;
 
+use Amp\ByteStream\ReadableStream;
+use Amp\Cancellation;
+use Amp\Future;
+use Aspose\Imaging\Foss\Internal\AsyncInput;
 use Aspose\Imaging\Foss\Internal\Dicom;
 use Aspose\Imaging\Foss\Internal\DjVu;
 use Aspose\Imaging\Foss\Internal\FixedHeaders;
@@ -15,13 +19,14 @@ use Aspose\Imaging\Foss\Internal\ProbeInput;
 use Aspose\Imaging\Foss\Internal\Tiff;
 use Aspose\Imaging\Foss\Internal\WebP;
 
+use function Amp\async;
+use function Amp\File\openFile;
+
 final class ImageProbe
 {
-    private const SIGNATURE_LENGTH = 132;
-
     public static function detectFormat(string $bytes): ImageFormat
     {
-        $header = substr($bytes, 0, self::SIGNATURE_LENGTH);
+        $header = substr($bytes, 0, ProbeInput::SIGNATURE_LENGTH);
         $length = strlen($header);
 
         // Keep the reference handler order for files that match more than one signature.
@@ -81,7 +86,7 @@ final class ImageProbe
     public static function detectFormatStream($stream): ImageFormat
     {
         ProbeInput::prepare($stream);
-        return self::detectFormat(ProbeInput::readFully($stream, self::SIGNATURE_LENGTH));
+        return self::detectFormat(ProbeInput::readFully($stream, ProbeInput::SIGNATURE_LENGTH));
     }
 
     public static function detectFormatFile(string $path): ImageFormat
@@ -108,8 +113,8 @@ final class ImageProbe
     public static function probeStream($stream): ImageInfo
     {
         $seekable = ProbeInput::prepare($stream);
-        $header = ProbeInput::readFully($stream, self::SIGNATURE_LENGTH);
-        if (strlen($header) < self::SIGNATURE_LENGTH) {
+        $header = ProbeInput::readFully($stream, ProbeInput::SIGNATURE_LENGTH);
+        if (strlen($header) < ProbeInput::SIGNATURE_LENGTH) {
             return self::probe($header);
         }
         if ($seekable) {
@@ -135,6 +140,28 @@ final class ImageProbe
         }
     }
 
+    /** @return Future<ImageInfo> */
+    public static function probeAsync(ReadableStream $stream, ?Cancellation $cancellation = null): Future
+    {
+        return async(AsyncInput::probe(...), $stream, $cancellation, self::probeInput(...));
+    }
+
+    /** @return Future<ImageInfo> */
+    public static function probeFileAsync(string $path, ?Cancellation $cancellation = null): Future
+    {
+        return async(static function () use ($path, $cancellation): ImageInfo {
+            $cancellation?->throwIfRequested();
+            $file = openFile($path, 'r');
+            try {
+                $info = AsyncInput::probe($file, $cancellation, self::probeInput(...));
+            } finally {
+                $file->close();
+            }
+            $cancellation?->throwIfRequested();
+            return $info;
+        });
+    }
+
     /** @return resource */
     private static function openFile(string $path)
     {
@@ -147,7 +174,7 @@ final class ImageProbe
 
     private static function probeInput(ProbeInput $input): ImageInfo
     {
-        $header = $input->read(0, self::SIGNATURE_LENGTH);
+        $header = $input->read(0, ProbeInput::SIGNATURE_LENGTH);
         $format = self::detectFormat($header);
         return match ($format) {
             ImageFormat::Avif, ImageFormat::Heic => Heif::probe($input, $format),

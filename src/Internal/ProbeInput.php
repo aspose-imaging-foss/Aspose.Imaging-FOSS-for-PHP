@@ -4,33 +4,45 @@ declare(strict_types=1);
 
 namespace Aspose\Imaging\Foss\Internal;
 
+use Amp\Cancellation;
+use Amp\File\File;
+use Amp\File\Whence;
 use InvalidArgumentException;
 use RuntimeException;
+use function Amp\delay;
 
 /** @internal Random access to a byte string or a seekable stream with a cached signature. */
 final class ProbeInput
 {
+    public const SIGNATURE_LENGTH = 132;
+
+    private int $readCount = 0;
+
     private function __construct(
         private readonly string $prefix,
         private ?int $size,
         private readonly mixed $stream = null,
+        private readonly ?Cancellation $cancellation = null,
     ) {
     }
 
-    public static function fromBytes(string $bytes): self
+    public static function fromBytes(string $bytes, ?Cancellation $cancellation = null): self
     {
-        return new self($bytes, strlen($bytes));
+        return new self($bytes, strlen($bytes), cancellation: $cancellation);
     }
 
-    public static function fromStream($stream, string $prefix): self
+    public static function fromStream($stream, string $prefix, ?Cancellation $cancellation = null): self
     {
-        return new self($prefix, null, $stream);
+        return new self($prefix, null, $stream, $cancellation);
     }
 
     public function length(): int
     {
         if ($this->size === null) {
-            if (fseek($this->stream, 0, SEEK_END) === 0) {
+            if ($this->stream instanceof File) {
+                $this->cancellation?->throwIfRequested();
+                $length = $this->stream->seek(0, Whence::End);
+            } elseif (fseek($this->stream, 0, SEEK_END) === 0) {
                 $length = ftell($this->stream);
             } else {
                 // Some wrappers support absolute seeks and supply their length through stream_stat.
@@ -85,6 +97,12 @@ final class ProbeInput
 
     public function read(int $offset, int $length): string
     {
+        if ($this->cancellation !== null) {
+            $this->cancellation->throwIfRequested();
+            if (++$this->readCount % 256 === 0) {
+                delay(0, cancellation: $this->cancellation);
+            }
+        }
         if ($this->stream === null || $length <= strlen($this->prefix) - $offset) {
             return substr($this->prefix, $offset, $length);
         }
@@ -92,10 +110,17 @@ final class ProbeInput
         if ($length <= 0) {
             return '';
         }
-        if (ftell($this->stream) !== $offset && fseek($this->stream, $offset) !== 0) {
-            throw new RuntimeException('Could not seek to image metadata.');
+        if ($this->stream instanceof File) {
+            if ($this->stream->tell() !== $offset) {
+                $this->stream->seek($offset);
+            }
+            $bytes = AsyncInput::readFully($this->stream, $length, $this->cancellation);
+        } else {
+            if (ftell($this->stream) !== $offset && fseek($this->stream, $offset) !== 0) {
+                throw new RuntimeException('Could not seek to image metadata.');
+            }
+            $bytes = self::readFully($this->stream, $length);
         }
-        $bytes = self::readFully($this->stream, $length);
         if (strlen($bytes) !== $length) {
             throw new RuntimeException('Image stream ended before its reported length.');
         }
